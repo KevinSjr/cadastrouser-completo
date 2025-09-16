@@ -23,25 +23,69 @@ class UserController extends Controller
             // Validação dos dados
             $validatedData = $request->validate([
                 'name' => 'required|string|max:255',
-                'email' => 'required|string|email|max:255',
+                'email' => 'required|string|email|max:255|unique:users',
                 'password' => 'required|string|min:8',
             ]);
             
-            // Aqui você poderia salvar os dados no banco de dados
-            // User::create($validatedData);
+            // Cria o usuário no banco de dados
+            $user = \App\Models\User::create([
+                'name' => $validatedData['name'],
+                'email' => $validatedData['email'],
+                'password' => bcrypt($validatedData['password']),
+            ]);
             
             // Retorna os dados para serem exibidos em um alert via JavaScript
             return response()->json([
                 'success' => true,
                 'message' => 'Cadastro realizado com sucesso!',
-                'name' => $validatedData['name'],
-                'email' => $validatedData['email']
+                'name' => $user->name,
+                'email' => $user->email
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Erro ao processar cadastro: ' . $e->getMessage()
             ], 422);
+        }
+    }
+    
+    /**
+     * Mostra o formulário de edição do usuário
+     */
+    public function edit()
+    {
+        $user = auth()->user();
+        return view('users.edit', compact('user'));
+    }
+    
+    /**
+     * Atualiza os dados do usuário
+     */
+    public function update(Request $request)
+    {
+        $user = auth()->user();
+        
+        try {
+            // Validação dos dados
+            $validatedData = $request->validate([
+                'name' => 'required|string|max:255',
+                'email' => 'required|string|email|max:255|unique:users,email,'.$user->id,
+                'password' => 'nullable|string|min:8|confirmed',
+            ]);
+            
+            // Atualiza os dados do usuário
+            $user->name = $validatedData['name'];
+            $user->email = $validatedData['email'];
+            
+            if (!empty($validatedData['password'])) {
+                $user->password = bcrypt($validatedData['password']);
+            }
+            
+            $user->save();
+            
+            return redirect()->route('user.edit')->with('success', 'Perfil atualizado com sucesso!');
+        } catch (\Exception $e) {
+            return redirect()->back()->withErrors(['error' => 'Erro ao atualizar perfil: ' . $e->getMessage()]);
         }
     }
 }
